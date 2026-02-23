@@ -1,0 +1,9 @@
+.gh_token
+_flows/
+.kestra.lic
+.terraform*
+confs/
+app/
+.env
+docker-compose-ee-trial.yml
+terraform.tfstate*

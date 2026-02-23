@@ -1,0 +1,94 @@
+
+x-kestra-settings: &kestra-settings
+    image: $IMAGE:$KESTRA_VERSION
+    restart: always
+    pull_policy: always 
+    env_file:
+      - .env
+      - ./envs/${DB_TYPE:-h2}.env
+    user: "root"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/kestra-wd:/tmp/kestra-wd
+      - ./_flows:/app/_flows
+    environment:
+      ## INTERAL STORAGE  
+      # 1. local
+      #KESTRA_STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      # KESTRA_STORAGE_LOCAL_BASE-PATH: "/app/storage"
+      # 2. minio
+      KESTRA_STORAGE_MINIO_ENDPOINT: "localhost"   
+      KESTRA_STORAGE_MINIO_PORT: 9000
+      KESTRA_STORAGE_MINIO_BUCKET: kestra 
+      KESTRA_STORAGE_MINIO_ACCESS_KEY: minioadmin 
+      KESTRA_STORAGE_MINIO_SECRET_KEY: minioadmin 
+      ## Queue and repository
+      KESTRA_REPOSITORY_TYPE: ${REPOSITORY_TYPE:-h2}
+      KESTRA_QUEUE_TYPE: ${QUEUE_TYPE:-h2}
+      KESTRA_CONFIGURATION: |
+        micronaut:
+          io:
+            watch:
+              enabled: true
+              paths:
+                - /app/_flows
+          security:
+            oauth2:
+              enabled: true
+              clients:
+                keycloak:
+                  client-id: "kestra"
+                  client-secret: $KEYCLOAK_SECRET 
+                  openid:
+                    issuer: $KEYCLOAK_ISSUER 
+                  token:
+                    url: $KEYCLOAK_ISSUER/protocol/openid-connect/token       
+                  scopes: ["openid","profile","email","roles"]
+              endpoints:
+                logout:
+                  get-allowed: true  
+        kestra:
+          storage:
+            type: local
+            local:
+              base-path: "/app/storage"
+          ai:
+            type: gemini
+            gemini:
+              api-key: $GEMINI_API_KEY
+          security:
+            superAdmin:
+              username: $SUPER_ADMIN_USER
+              password: $SUPER_ADMIN_PASS
+              tenant-admin-access:
+                - main              
+          hidden-labels:
+            prefixes:
+              - test.
+          secret:
+            type: vault
+            vault:
+              token:
+                token: root 
+              address: http://localhost:8200
+          encryption:
+            secret-key: I6EGNzRESu3X3pKZidrqCGOHQFUFC0yK
+          ee:
+            license:
+              fingerprint: $FINGERPRINT 
+              id: $LICENSEID
+              key: $LICENSEKEY
+          server:
+            basicAuth:
+              enabled: false
+          tasks:
+            tmpDir:
+              path: /tmp/kestra-wd/tmp
+          url: http://localhost:8080/
+
+services:
+  kestra:
+    <<: *kestra-settings
+    
+    command: server standalone 
+    network_mode: host
